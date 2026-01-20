@@ -4,6 +4,9 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"io"
+	"bytes"
+	"encoding/json"
 
 	"github.com/bluenviron/mediamtx/internal/conf"
 	"github.com/bluenviron/mediamtx/internal/conf/jsonwrapper"
@@ -56,15 +59,30 @@ func (a *API) onConfigPathsGet(ctx *gin.Context) {
 }
 
 func (a *API) onConfigPathsAdd(ctx *gin.Context) { //nolint:dupl
-	confName, ok := paramName(ctx)
-	if !ok {
+	type NameReq struct {
+		Name string `json:"name"`
+	}
+
+	raw, err := io.ReadAll(ctx.Request.Body)
+	if err != nil {
+		a.writeError(ctx, http.StatusBadRequest, err)
+		return
+	}
+
+	var nreq NameReq
+	if err := json.Unmarshal(raw, &nreq); err != nil {
+		a.writeError(ctx, http.StatusBadRequest, err)
+		return
+	}
+
+	confName := nreq.Name
+	if confName == "" {
 		a.writeError(ctx, http.StatusBadRequest, fmt.Errorf("invalid name"))
 		return
 	}
 
 	var p conf.OptionalPath
-	err := jsonwrapper.Decode(ctx.Request.Body, &p)
-	if err != nil {
+	if err := jsonwrapper.Decode(bytes.NewReader(raw), &p); err != nil {
 		a.writeError(ctx, http.StatusBadRequest, err)
 		return
 	}
@@ -175,8 +193,24 @@ func (a *API) onConfigPathsReplace(ctx *gin.Context) { //nolint:dupl
 }
 
 func (a *API) onConfigPathsDelete(ctx *gin.Context) {
-	confName, ok := paramName(ctx)
-	if !ok {
+	type NameReq struct {
+		Name string `json:"name"`
+	}
+
+	raw, err := io.ReadAll(ctx.Request.Body)
+	if err != nil {
+		a.writeError(ctx, http.StatusBadRequest, err)
+		return
+	}
+
+	var nreq NameReq
+	if err := json.Unmarshal(raw, &nreq); err != nil {
+		a.writeError(ctx, http.StatusBadRequest, err)
+		return
+	}
+
+	confName := nreq.Name
+	if confName == "" {
 		a.writeError(ctx, http.StatusBadRequest, fmt.Errorf("invalid name"))
 		return
 	}
@@ -186,7 +220,7 @@ func (a *API) onConfigPathsDelete(ctx *gin.Context) {
 
 	newConf := a.Conf.Clone()
 
-	err := newConf.RemovePath(confName)
+	err = newConf.RemovePath(confName)
 	if err != nil {
 		if errors.Is(err, conf.ErrPathNotFound) {
 			a.writeError(ctx, http.StatusNotFound, err)
@@ -206,4 +240,5 @@ func (a *API) onConfigPathsDelete(ctx *gin.Context) {
 	a.Parent.APIConfigSet(newConf)
 
 	a.writeOK(ctx)
+
 }
