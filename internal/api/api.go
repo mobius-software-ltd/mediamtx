@@ -125,10 +125,10 @@ func (a *API) Initialize() error {
 
 	group.GET("/config/paths/list", a.onConfigPathsList)
 	group.GET("/config/paths/get/*name", a.onConfigPathsGet)
-	group.POST("/config/paths/add/*name", a.onConfigPathsAdd)
+	group.POST("/config/paths/add", a.onConfigPathsAdd)
 	group.PATCH("/config/paths/patch/*name", a.onConfigPathsPatch)
 	group.POST("/config/paths/replace/*name", a.onConfigPathsReplace)
-	group.DELETE("/config/paths/delete/*name", a.onConfigPathsDelete)
+	group.POST("/config/paths/delete", a.onConfigPathsDelete)
 
 	group.GET("/paths/list", a.onPathsList)
 	group.GET("/paths/get/*name", a.onPathsGet)
